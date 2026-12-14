@@ -1,0 +1,2249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bubble Shooter: Petualangan Bhinneka Tunggal Ika (SD Kelas 4)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka untuk gaya casual game ceria & Nunito untuk keterbacaan kuis -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden;
+            /* Latar belakang gradasi biru langit cerah ke turquoise & biru laut */
+            background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 38%, #06b6d4 75%, #0284c7 100%);
+            height: 100dvh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .font-game {
+            font-family: 'Fredoka', cursive, sans-serif;
+            letter-spacing: 0.03em;
+        }
+
+        /* Efek sinar matahari & gelembung dekorasi di latar belakang */
+        .sky-rays {
+            position: fixed;
+            top: -30%;
+            left: -20%;
+            width: 140%;
+            height: 140%;
+            background: radial-gradient(circle at 50% 15%, rgba(255, 255, 255, 0.45) 0%, rgba(186, 230, 253, 0.15) 35%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-bubble {
+            position: fixed;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.1) 60%, rgba(255, 255, 255, 0.35) 100%);
+            box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.5);
+            pointer-events: none;
+            animation: floatUp linear infinite;
+            z-index: 0;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(110vh) scale(0.8); opacity: 0; }
+            15% { opacity: 0.7; }
+            85% { opacity: 0.7; }
+            100% { transform: translateY(-15vh) scale(1.15); opacity: 0; }
+        }
+
+        /* Gaya tombol 3D Casual Game */
+        .btn-casual {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), 0 8px 15px rgba(0, 0, 0, 0.15);
+            cursor: pointer;
+        }
+        .btn-casual:hover:not(:disabled) {
+            transform: translateY(-2px) scale(1.03);
+            filter: brightness(1.06);
+        }
+        .btn-casual:active:not(:disabled) {
+            transform: translateY(3px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+        }
+        .btn-casual:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Animasi pulse untuk badge level aktif */
+        @keyframes pulseLevel {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .active-level-node {
+            animation: pulseLevel 1.8s infinite ease-in-out;
+        }
+
+        /* Panel Glassmorphism Biru Langit */
+        .sky-panel {
+            background: linear-gradient(180deg, rgba(240, 249, 255, 0.95) 0%, rgba(186, 230, 253, 0.94) 100%);
+            border: 4px solid #ffffff;
+            box-shadow: 0 18px 40px rgba(3, 105, 161, 0.38), inset 0 4px 12px rgba(255, 255, 255, 0.9);
+        }
+
+        /* Custom scrollbar halus untuk peta level */
+        #map-scroll-area::-webkit-scrollbar {
+            width: 6px;
+        }
+        #map-scroll-area::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 999px;
+        }
+
+        /* Canvas permainan */
+        #game-canvas {
+            display: block;
+            touch-action: none;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Dekorasi Langit Cerah & Gelembung Melayang -->
+    <div class="sky-rays"></div>
+    <div class="bg-bubble" style="width: 36px; height: 36px; left: 8%; animation-duration: 14s; animation-delay: 0s;"></div>
+    <div class="bg-bubble" style="width: 22px; height: 22px; left: 24%; animation-duration: 11s; animation-delay: 2s;"></div>
+    <div class="bg-bubble" style="width: 48px; height: 48px; left: 72%; animation-duration: 17s; animation-delay: 1s;"></div>
+    <div class="bg-bubble" style="width: 28px; height: 28px; left: 88%; animation-duration: 13s; animation-delay: 4s;"></div>
+    <div class="bg-bubble" style="width: 18px; height: 18px; left: 50%; animation-duration: 10s; animation-delay: 3s;"></div>
+
+    <!-- WADAH UTAMA APLIKASI (Responsif di Mobile maupun Desktop) -->
+    <div id="app-container" class="relative z-10 w-full max-w-[460px] h-full sm:h-[96dvh] sm:rounded-[32px] overflow-hidden flex flex-col shadow-2xl border-0 sm:border-4 border-white/80 bg-gradient-to-b from-sky-300/40 via-cyan-400/30 to-sky-600/40 backdrop-blur-[2px]">
+
+        <!-- ================= 1. TOP HUD (SELALU TAMPIL) ================= -->
+        <header class="w-full px-3 pt-3 pb-2 flex items-center justify-between gap-2 z-30 shrink-0">
+            <!-- Kiri Atas: Koin -->
+            <div class="flex items-center bg-sky-950/45 border-2 border-white/70 rounded-full px-3 py-1 shadow-md backdrop-blur-sm">
+                <span class="text-lg mr-1.5 drop-shadow">🪙</span>
+                <span id="hud-coins" class="font-game text-white text-sm sm:text-base font-bold">100</span>
+            </div>
+
+            <!-- Tengah Atas: Indikator Progres Bintang -->
+            <div class="flex items-center bg-sky-950/45 border-2 border-white/70 rounded-full px-3.5 py-1 shadow-md backdrop-blur-sm gap-1.5">
+                <span class="text-base drop-shadow">⭐</span>
+                <span id="hud-stars" class="font-game text-amber-300 text-sm sm:text-base font-bold">0 / 30</span>
+            </div>
+
+            <!-- Kanan Atas: Skor & Tombol Pengaturan -->
+            <div class="flex items-center gap-1.5">
+                <div class="flex items-center bg-sky-950/45 border-2 border-white/70 rounded-full px-3 py-1 shadow-md backdrop-blur-sm">
+                    <span class="text-xs text-sky-200 font-bold mr-1">SKOR</span>
+                    <span id="hud-score" class="font-game text-white text-sm sm:text-base font-bold">0</span>
+                </div>
+                <button id="btn-settings" aria-label="Pengaturan" class="btn-casual w-9 h-9 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white flex items-center justify-center text-white shadow">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- ================= 1B. HALAMAN DEPAN (BERANDA / START SCREEN) ================= -->
+        <section id="screen-home" class="flex-1 flex flex-col justify-between px-4 pb-5 pt-1 relative overflow-hidden">
+            <!-- Hero Judul Game -->
+            <div class="text-center mt-1 z-10 shrink-0">
+                <div class="inline-flex items-center gap-1.5 bg-white/95 border-2 border-sky-400 rounded-full px-3.5 py-0.5 shadow-sm mb-1.5">
+                    <span class="text-sm">🇮🇩</span>
+                    <span class="text-[11px] font-extrabold text-sky-700 uppercase tracking-wider">PPKn SD Kelas 4 • Kurikulum Merdeka</span>
+                </div>
+                <h1 class="font-game text-3xl sm:text-4xl font-bold text-white drop-shadow-[0_4px_5px_rgba(3,105,161,0.7)] leading-tight">
+                    Bubble Keberagaman
+                </h1>
+                <p class="text-xs sm:text-sm text-sky-50 font-bold drop-shadow">
+                    Petualangan Seru Bhinneka Tunggal Ika
+                </p>
+            </div>
+
+            <!-- Wadah Scrollable Berisi CP & Daftar TP -->
+            <div class="flex-1 my-2.5 overflow-y-auto space-y-2.5 pr-1 z-10">
+                <!-- Kartu Capaian Pembelajaran (CP) -->
+                <div class="sky-panel rounded-3xl p-3.5 text-sky-950">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="w-7 h-7 rounded-full bg-sky-600 text-white flex items-center justify-center text-sm shadow">📘</span>
+                        <h2 class="font-game text-sm sm:text-base font-bold text-sky-900">Capaian Pembelajaran (CP)</h2>
+                    </div>
+                    <p class="text-xs leading-relaxed font-semibold text-sky-900 bg-white/80 p-2.5 rounded-2xl border border-sky-200">
+                        <b>Bhinneka Tunggal Ika:</b> Peserta didik mampu membedakan dan menghargai identitas diri, keluarga, dan teman sesuai budaya, suku bangsa, bahasa, agama, dan kepercayaan, serta menghargai perbedaan karakteristik fisik maupun nonfisik di lingkungan sekitar.
+                    </p>
+                </div>
+
+                <!-- Kartu Tujuan Pembelajaran (TP 3.1 - 3.5) -->
+                <div class="sky-panel rounded-3xl p-3.5 text-sky-950">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center text-sm shadow">🎯</span>
+                        <h2 class="font-game text-sm sm:text-base font-bold text-sky-900">Tujuan Pembelajaran (TP)</h2>
+                    </div>
+                    <ul class="space-y-1.5 text-xs font-semibold text-sky-950">
+                        <li class="bg-white/85 p-2 rounded-xl border border-sky-200 flex gap-2 items-start">
+                            <span class="font-game text-[11px] bg-sky-600 text-white px-2 py-0.5 rounded-full shrink-0">TP 3.1</span>
+                            <span>Mengidentifikasi identitas diri, keluarga, dan teman berdasarkan budaya, suku, bahasa daerah, agama, dan kepercayaan dengan tepat.</span>
+                        </li>
+                        <li class="bg-white/85 p-2 rounded-xl border border-sky-200 flex gap-2 items-start">
+                            <span class="font-game text-[11px] bg-cyan-600 text-white px-2 py-0.5 rounded-full shrink-0">TP 3.2</span>
+                            <span>Membedakan ciri fisik dan nonfisik (sifat, hobi, kebiasaan) orang di sekitar secara rinci dan benar.</span>
+                        </li>
+                        <li class="bg-white/85 p-2 rounded-xl border border-sky-200 flex gap-2 items-start">
+                            <span class="font-game text-[11px] bg-amber-500 text-white px-2 py-0.5 rounded-full shrink-0">TP 3.3</span>
+                            <span>Mengelompokkan contoh keberagaman di rumah dan sekolah secara sistematis.</span>
+                        </li>
+                        <li class="bg-white/85 p-2 rounded-xl border border-sky-200 flex gap-2 items-start">
+                            <span class="font-game text-[11px] bg-purple-600 text-white px-2 py-0.5 rounded-full shrink-0">TP 3.4</span>
+                            <span>Menganalisis manfaat hidup rukun di tengah perbedaan secara logis.</span>
+                        </li>
+                        <li class="bg-white/85 p-2 rounded-xl border border-sky-200 flex gap-2 items-start">
+                            <span class="font-game text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full shrink-0">TP 3.5</span>
+                            <span>Menunjukkan sikap menghargai dan menghormati keberagaman sebagai wujud Bhinneka Tunggal Ika dengan empati.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tombol Masuk ke Peta Level -->
+            <div class="flex gap-2.5 z-10 shrink-0">
+                <button id="btn-home-materi" class="btn-casual flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-b from-white to-sky-100 border-2 border-sky-300 text-sky-800 font-game text-sm sm:text-base font-bold flex items-center justify-center gap-1.5">
+                    <span>📖</span> Materi
+                </button>
+                <button id="btn-start-adventure" class="btn-casual flex-[2] py-3.5 px-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-white text-white font-game text-base sm:text-lg font-bold flex items-center justify-center gap-2 shadow-lg">
+                    <span>🚀</span> MULAI PETUALANGAN
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= 2. HALAMAN PETA LEVEL (MENU LEVEL) ================= -->
+        <section id="screen-map" class="hidden flex-1 flex flex-col justify-between px-4 pb-5 pt-1 relative overflow-hidden">
+            <!-- Banner Judul Edukasi -->
+            <div class="text-center mt-1 z-10 shrink-0 relative">
+                <button id="btn-map-to-home" title="Kembali ke Halaman Depan" class="btn-casual absolute left-0 top-0.5 px-2.5 py-1 rounded-full bg-white/90 border-2 border-sky-300 text-sky-800 font-game text-xs font-bold flex items-center gap-1 shadow-sm">
+                    <span>🏠</span> Beranda
+                </button>
+                <div class="inline-block bg-white/90 border-2 border-sky-400 rounded-full px-3.5 py-0.5 shadow-sm mb-1">
+                    <span class="text-xs font-extrabold text-sky-700 uppercase tracking-wider">Peta Petualangan</span>
+                </div>
+                <h1 class="font-game text-2xl sm:text-3xl font-bold text-white drop-shadow-[0_3px_4px_rgba(3,105,161,0.65)]">
+                    Pilih Level
+                </h1>
+                <p class="text-xs sm:text-sm text-sky-50 font-semibold drop-shadow">
+                    Pilih level pada peta biru langit & jawab kuis (?)!
+                </p>
+            </div>
+
+            <!-- Jalur Peta Berkelok-kelok Berwarna Biru Muda (10 Level - Dapat Di-scroll) -->
+            <div id="map-scroll-area" class="relative flex-1 w-full my-2 overflow-y-auto overflow-x-hidden rounded-3xl bg-sky-200/20 border-2 border-white/40">
+                <!-- Kartu Capaian Pembelajaran (CP) di Awal Tata Letak Peta -->
+                <div class="mx-3 mt-3 mb-2 p-3 rounded-2xl bg-white/90 border-2 border-sky-300 shadow-sm text-left relative z-10">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="font-game text-[11px] font-bold uppercase tracking-wider bg-sky-600 text-white px-2.5 py-0.5 rounded-full">
+                            Capaian Pembelajaran (CP)
+                        </span>
+                        <span class="text-[11px] font-extrabold text-sky-700">Bhinneka Tunggal Ika</span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs font-bold text-sky-950 leading-snug">
+                        Membedakan dan menghargai identitas diri, keluarga, dan teman sesuai budaya, suku bangsa, bahasa, agama, kepercayaan, serta karakteristik fisik maupun nonfisik di lingkungan sekitar.
+                    </p>
+                </div>
+
+                <div id="map-inner-canvas" class="relative w-full h-[760px]">
+                    <svg class="w-full h-full" viewBox="0 0 360 760" preserveAspectRatio="none">
+                        <!-- Garis bayangan jalur -->
+                        <path d="M 180 710 C 70 675, 70 625, 180 595 C 290 565, 290 515, 180 485 C 70 455, 70 405, 180 375 C 290 345, 290 295, 180 265 C 70 235, 70 185, 180 155 C 290 125, 290 75, 180 45"
+                              fill="none" stroke="rgba(2, 132, 199, 0.35)" stroke-width="26" stroke-linecap="round"/>
+                        <!-- Jalur utama biru muda cerah -->
+                        <path d="M 180 710 C 70 675, 70 625, 180 595 C 290 565, 290 515, 180 485 C 70 455, 70 405, 180 375 C 290 345, 290 295, 180 265 C 70 235, 70 185, 180 155 C 290 125, 290 75, 180 45"
+                              fill="none" stroke="#bae6fd" stroke-width="18" stroke-linecap="round"/>
+                        <!-- Garis putus-putus putih di tengah jalur -->
+                        <path d="M 180 710 C 70 675, 70 625, 180 595 C 290 565, 290 515, 180 485 C 70 455, 70 405, 180 375 C 290 345, 290 295, 180 265 C 70 235, 70 185, 180 155 C 290 125, 290 75, 180 45"
+                              fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round"/>
+                    </svg>
+
+                    <!-- Tombol-tombol Level (Level 1 sampai Level 10 di-render via JS) -->
+                    <div id="level-nodes-container" class="absolute inset-0"></div>
+                </div>
+            </div>
+
+            <!-- Tombol Bawah Peta: Materi & Mulai Level Aktif -->
+            <div class="flex gap-2.5 z-10 shrink-0">
+                <button id="btn-open-materi" class="btn-casual flex-1 py-3 px-3 rounded-2xl bg-gradient-to-b from-white to-sky-100 border-2 border-sky-300 text-sky-800 font-game text-sm sm:text-base font-bold flex items-center justify-center gap-1.5">
+                    <span>📖</span> Materi
+                </button>
+                <button id="btn-play-active" class="btn-casual flex-[2] py-3 px-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-white text-white font-game text-base sm:text-lg font-bold flex items-center justify-center gap-2">
+                    <span>▶</span> MAIN LEVEL <span id="btn-play-level-num">1</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= 3. AREA PERMAINAN (BUBBLE SHOOTER) ================= -->
+        <section id="screen-game" class="hidden flex-1 flex flex-col justify-between relative overflow-hidden">
+            <!-- Sub-Header Info Level & Tombol Kontrol Cepat -->
+            <div class="px-3 py-1 flex items-center justify-between z-20 shrink-0">
+                <div class="flex items-center gap-1.5 bg-white/85 border-2 border-sky-300 rounded-full px-3 py-0.5 shadow-sm">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span id="game-level-badge" class="font-game text-xs sm:text-sm font-bold text-sky-900">LEVEL 1</span>
+                </div>
+
+                <!-- Indikator Kuis pada Level Ini -->
+                <div id="quiz-status-pill" class="bg-purple-600/90 border border-white/80 text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm flex items-center gap-1">
+                    <span>❓</span>
+                    <span id="quiz-pill-text">Kuis Tersedia</span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-restart-game" title="Ulangi Level" class="btn-casual w-8 h-8 rounded-full bg-sky-500 border-2 border-white text-white flex items-center justify-center text-sm font-bold">↻</button>
+                    <button id="btn-pause-game" title="Jeda Permainan" class="btn-casual w-8 h-8 rounded-full bg-amber-500 border-2 border-white text-white flex items-center justify-center text-xs font-bold">❚❚</button>
+                </div>
+            </div>
+
+            <!-- Strip Tujuan Pembelajaran (TP) Level Aktif -->
+            <div class="mx-3 mb-1 px-3 py-1 rounded-xl bg-white/85 border border-sky-200 shadow-sm z-20 shrink-0 flex items-center gap-1.5">
+                <span class="text-xs">🎯</span>
+                <p id="game-tp-banner" class="text-[11px] font-extrabold text-sky-950 truncate">
+                    TP 3.1: Mengidentifikasi identitas budaya, suku, bahasa & agama.
+                </p>
+            </div>
+
+            <!-- Canvas Area Tembak Gelembung -->
+            <div id="canvas-wrapper" class="relative flex-1 w-full overflow-hidden">
+                <canvas id="game-canvas"></canvas>
+
+                <!-- Tombol Tukar Bola (Swap Bubble) di Samping Launcher -->
+                <button id="btn-swap-bubble" title="Tukar Bola Aktif & Berikutnya (Tombol S)"
+                        class="btn-casual absolute bottom-3 right-3 z-20 px-3 py-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white text-sky-950 font-game text-xs font-bold flex items-center gap-1.5 shadow-lg">
+                    <span class="text-base leading-none">🔄</span>
+                    <span>Tukar</span>
+                </button>
+
+                <!-- Pesan Toast Singkat di Dalam Arena -->
+                <div id="game-toast" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-sky-950/85 text-white font-game text-base px-4 py-2 rounded-2xl border-2 border-sky-300 shadow-xl text-center whitespace-nowrap z-30">
+                    Bagus! +100
+                </div>
+            </div>
+
+            <!-- Bar Bawah: Power-Up & Bantuan -->
+            <div class="px-2.5 pb-2.5 pt-1.5 bg-sky-950/35 border-t-2 border-white/40 backdrop-blur-sm z-20 shrink-0">
+                <div class="grid grid-cols-4 gap-2">
+                    <!-- Power-Up 1: Bom -->
+                    <button data-power="bomb" class="powerup-btn btn-casual relative flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl bg-gradient-to-b from-rose-400 to-rose-600 border-2 border-white text-white">
+                        <span class="text-lg leading-none">💣</span>
+                        <span class="text-[10px] font-extrabold mt-0.5">Bom</span>
+                        <span id="count-bomb" class="absolute -top-1.5 -right-1.5 bg-amber-400 text-sky-950 font-game text-[11px] font-bold w-5 h-5 rounded-full border border-white flex items-center justify-center">2</span>
+                    </button>
+
+                    <!-- Power-Up 2: Petir -->
+                    <button data-power="lightning" class="powerup-btn btn-casual relative flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white text-sky-950">
+                        <span class="text-lg leading-none">⚡</span>
+                        <span class="text-[10px] font-extrabold mt-0.5">Petir</span>
+                        <span id="count-lightning" class="absolute -top-1.5 -right-1.5 bg-sky-600 text-white font-game text-[11px] font-bold w-5 h-5 rounded-full border border-white flex items-center justify-center">2</span>
+                    </button>
+
+                    <!-- Power-Up 3: Bola Pelangi -->
+                    <button data-power="rainbow" class="powerup-btn btn-casual relative flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl bg-gradient-to-b from-fuchsia-400 to-indigo-600 border-2 border-white text-white">
+                        <span class="text-lg leading-none">🌈</span>
+                        <span class="text-[10px] font-extrabold mt-0.5">Pelangi</span>
+                        <span id="count-rainbow" class="absolute -top-1.5 -right-1.5 bg-amber-400 text-sky-950 font-game text-[11px] font-bold w-5 h-5 rounded-full border border-white flex items-center justify-center">2</span>
+                    </button>
+
+                    <!-- Power-Up 4: Roket -->
+                    <button data-power="rocket" class="powerup-btn btn-casual relative flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl bg-gradient-to-b from-cyan-400 to-blue-600 border-2 border-white text-white">
+                        <span class="text-lg leading-none">🚀</span>
+                        <span class="text-[10px] font-extrabold mt-0.5">Roket</span>
+                        <span id="count-rocket" class="absolute -top-1.5 -right-1.5 bg-amber-400 text-sky-950 font-game text-[11px] font-bold w-5 h-5 rounded-full border border-white flex items-center justify-center">2</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 4. MODAL KUIS EDUKASI (GELEMBUNG ?) ================= -->
+        <div id="modal-quiz" class="hidden fixed inset-0 z-50 bg-sky-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="sky-panel w-full max-w-[410px] rounded-[30px] p-5 text-sky-950 relative animate-[fadeIn_0.25s_ease-out]">
+                <!-- Lencana Tujuan Pembelajaran -->
+                <div class="flex items-center justify-between mb-2">
+                    <span id="quiz-tp-badge" class="bg-sky-600 text-white text-xs font-extrabold px-3 py-1 rounded-full shadow-sm">
+                        TP 3.1 • Kenali Identitas
+                    </span>
+                    <span class="font-game text-xs font-bold text-purple-700 bg-purple-100 border border-purple-300 px-2.5 py-0.5 rounded-full">
+                        Kuis Keberagaman
+                    </span>
+                </div>
+
+                <!-- Teks Pertanyaan -->
+                <div class="bg-white/90 rounded-2xl p-3.5 border-2 border-sky-200 shadow-inner mb-3">
+                    <p id="quiz-question-text" class="font-bold text-sm sm:text-base leading-snug text-sky-950">
+                        Pertanyaan akan muncul di sini...
+                    </p>
+                </div>
+
+                <!-- 4 Pilihan Jawaban (A, B, C, D) -->
+                <div id="quiz-options-container" class="flex flex-col gap-2"></div>
+
+                <!-- Panel Umpan Balik (Benar / Salah + Pembahasan) -->
+                <div id="quiz-feedback-box" class="hidden mt-3 rounded-2xl p-3 border-2">
+                    <p id="quiz-feedback-title" class="font-game text-base font-bold mb-0.5"></p>
+                    <p id="quiz-feedback-desc" class="text-xs sm:text-sm leading-snug"></p>
+                    <button id="btn-quiz-continue" class="btn-casual w-full mt-2.5 py-2.5 rounded-xl bg-gradient-to-b from-sky-400 to-sky-600 border-2 border-white text-white font-game text-sm font-bold">
+                        LANJUT BERMAIN ▶
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 5. MODAL KEMENANGAN LEVEL (VICTORY SCREEN) ================= -->
+        <div id="modal-victory" class="hidden fixed inset-0 z-50 bg-sky-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-[390px] rounded-[34px] bg-gradient-to-b from-sky-200 via-sky-300 to-cyan-400 border-4 border-white p-6 text-center shadow-[0_20px_50px_rgba(2,132,199,0.55)] relative">
+                <!-- Pita Judul -->
+                <div class="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 border-2 border-white rounded-2xl py-2 px-4 shadow-md -mt-10 mb-4 inline-block">
+                    <h2 id="victory-title" class="font-game text-xl sm:text-2xl font-bold text-sky-950 drop-shadow-sm">
+                        LEVEL SELESAI!
+                    </h2>
+                </div>
+
+                <!-- 3 Bintang Emas Pencapaian -->
+                <div id="victory-stars-display" class="flex justify-center items-end gap-3 my-3">
+                    <span class="text-4xl sm:text-5xl drop-shadow-md">⭐</span>
+                    <span class="text-5xl sm:text-6xl drop-shadow-md -translate-y-2">⭐</span>
+                    <span class="text-4xl sm:text-5xl drop-shadow-md">⭐</span>
+                </div>
+
+                <!-- Ringkasan Skor & Hadiah -->
+                <div class="bg-white/85 rounded-2xl p-3.5 border-2 border-white mb-4 space-y-1.5">
+                    <div class="flex justify-between items-center text-sm font-bold text-sky-900">
+                        <span>Skor Level:</span>
+                        <span id="victory-score" class="font-game text-lg text-sky-700">1250</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm font-bold text-sky-900">
+                        <span>Bonus Koin:</span>
+                        <span id="victory-coins" class="font-game text-base text-amber-600">+50 🪙</span>
+                    </div>
+                </div>
+
+                <!-- Dua Tombol Utama: ULANGI & LEVEL SELANJUTNYA -->
+                <div class="flex gap-2.5">
+                    <button id="btn-victory-retry" class="btn-casual flex-1 py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-600 border-2 border-white text-white font-game text-sm sm:text-base font-bold">
+                        ULANGI
+                    </button>
+                    <button id="btn-victory-next" class="btn-casual flex-[1.4] py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-white text-white font-game text-sm sm:text-base font-bold">
+                        LEVEL SELANJUTNYA
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 6. MODAL FINAL VICTORY (TAMAT 10 LEVEL) ================= -->
+        <div id="modal-final-victory" class="hidden fixed inset-0 z-50 bg-sky-950/75 backdrop-blur-md flex items-center justify-center p-4">
+            <canvas id="fireworks-canvas" class="fixed inset-0 pointer-events-none z-0"></canvas>
+            <div class="relative z-10 w-full max-w-[400px] rounded-[34px] bg-gradient-to-b from-sky-100 via-sky-200 to-cyan-300 border-4 border-white p-6 text-center shadow-2xl">
+                <div class="text-5xl mb-1">🏆</div>
+                <h2 class="font-game text-2xl sm:text-3xl font-bold text-sky-900">SELAMAT! JUARA BHINNEKA!</h2>
+                <p class="text-xs sm:text-sm font-bold text-sky-700 mt-1 mb-4">
+                    Kamu telah menuntaskan seluruh 10 level dan memahami indahnya keberagaman di Indonesia!
+                </p>
+
+                <div class="bg-white/90 rounded-2xl p-4 border-2 border-sky-300 space-y-2 mb-5">
+                    <div class="flex justify-between font-bold text-sky-950">
+                        <span>Total Skor Akhir:</span>
+                        <span id="final-total-score" class="font-game text-lg text-sky-600">0</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-sky-950">
+                        <span>Total Bintang:</span>
+                        <span id="final-total-stars" class="font-game text-lg text-amber-500">30 / 30 ⭐</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-sky-950">
+                        <span>Total Koin:</span>
+                        <span id="final-total-coins" class="font-game text-lg text-amber-600">0 🪙</span>
+                    </div>
+                </div>
+
+                <button id="btn-final-home" class="btn-casual w-full py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-white text-white font-game text-base font-bold">
+                    KEMBALI KE PETA LEVEL
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= 7. MODAL GAME OVER ================= -->
+        <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-sky-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="sky-panel w-full max-w-[360px] rounded-[30px] p-6 text-center">
+                <div class="text-5xl mb-2">🫧</div>
+                <h2 class="font-game text-2xl font-bold text-rose-600">TEMBAKAN HABIS!</h2>
+                <p class="text-sm font-bold text-sky-800 mt-1 mb-4">
+                    Jangan menyerah! Susun strategi tembakan dan manfaatkan bantuan di bawah.
+                </p>
+                <div class="flex gap-2.5">
+                    <button id="btn-gameover-map" class="btn-casual flex-1 py-3 rounded-2xl bg-sky-500 border-2 border-white text-white font-game text-sm font-bold">
+                        PETA LEVEL
+                    </button>
+                    <button id="btn-gameover-retry" class="btn-casual flex-1 py-3 rounded-2xl bg-emerald-500 border-2 border-white text-white font-game text-sm font-bold">
+                        COBA LAGI
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 8. MODAL PAUSE & PENGATURAN ================= -->
+        <div id="modal-pause" class="hidden fixed inset-0 z-50 bg-sky-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="sky-panel w-full max-w-[350px] rounded-[30px] p-6 text-center space-y-3">
+                <h2 id="pause-modal-title" class="font-game text-2xl font-bold text-sky-900">PENGATURAN</h2>
+
+                <div class="bg-white/85 rounded-2xl p-3 border border-sky-200 flex items-center justify-between">
+                    <span class="font-bold text-sky-900 text-sm">🔊 Efek Suara & Musik</span>
+                    <button id="toggle-sound-btn" class="btn-casual px-4 py-1.5 rounded-xl bg-emerald-500 text-white font-game text-xs font-bold">
+                        AKTIF
+                    </button>
+                </div>
+
+                <div class="bg-white/85 rounded-2xl p-3 border border-sky-200 text-left text-xs text-sky-800 space-y-1">
+                    <p class="font-extrabold text-sky-950">🎮 Kontrol Permainan:</p>
+                    <p>• <b>Mouse / Sentuh:</b> Arahkan bidikan & klik/lepas untuk menembak.</p>
+                    <p>• <b>Tukar Bola:</b> Klik tombol <b>Tukar</b>, ketuk meriam, atau tekan <b>S / Panah Bawah</b>.</p>
+                    <p>• <b>Keyboard:</b> Panah Kiri/Kanan untuk membidik, <b>SPASI</b> untuk menembak.</p>
+                </div>
+
+                <div class="pt-1 flex flex-col gap-2">
+                    <button id="btn-resume-game" class="btn-casual w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-white text-white font-game text-base font-bold">
+                        LANJUTKAN
+                    </button>
+                    <button id="btn-back-to-map" class="btn-casual w-full py-2.5 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 border-2 border-white text-white font-game text-sm font-bold">
+                        KE PETA LEVEL
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 9. MODAL RINGKASAN MATERI PPKN KELAS 4 ================= -->
+        <div id="modal-materi" class="hidden fixed inset-0 z-50 bg-sky-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="sky-panel w-full max-w-[410px] max-h-[85dvh] flex flex-col rounded-[30px] p-5">
+                <h2 class="font-game text-xl font-bold text-sky-900 text-center mb-2">📚 Materi Keberagaman Kelas 4</h2>
+                <div class="overflow-y-auto space-y-2.5 pr-1 text-xs sm:text-sm text-sky-950 flex-1">
+                    <div class="bg-white/90 p-3 rounded-2xl border border-sky-200">
+                        <p class="font-extrabold text-sky-700">1. Identitas & Budaya (TP 3.1)</p>
+                        <p>Indonesia memiliki beragam suku bangsa, bahasa daerah, rumah adat, pakaian adat, dan agama yang wajib kita kenali dan hormati.</p>
+                    </div>
+                    <div class="bg-white/90 p-3 rounded-2xl border border-sky-200">
+                        <p class="font-extrabold text-sky-700">2. Ciri Fisik & Nonfisik (TP 3.2)</p>
+                        <p>Ciri fisik meliputi warna kulit dan bentuk rambut. Ciri nonfisik meliputi sifat (ramah, penyabar), hobi, serta kebiasaan sehari-hari.</p>
+                    </div>
+                    <div class="bg-white/90 p-3 rounded-2xl border border-sky-200">
+                        <p class="font-extrabold text-sky-700">3. Keberagaman di Rumah & Sekolah (TP 3.3)</p>
+                        <p>Di rumah terdapat perbedaan kegemaran dan tugas anggota keluarga. Di sekolah terdapat teman dari berbagai daerah dengan cita-cita dan pekerjaan orang tua yang beragam.</p>
+                    </div>
+                    <div class="bg-white/90 p-3 rounded-2xl border border-sky-200">
+                        <p class="font-extrabold text-sky-700">4. Manfaat Hidup Rukun & Sikap Bhinneka (TP 3.4 & 3.5)</p>
+                        <p>Semboyan <b>Bhinneka Tunggal Ika</b> berarti <i>berbeda-beda tetapi tetap satu jua</i>. Hidup rukun menciptakan kedamaian, mempererat persatuan NKRI, dan membuat belajar bersama menjadi menyenangkan.</p>
+                    </div>
+                </div>
+                <button id="btn-close-materi" class="btn-casual w-full mt-3 py-2.5 rounded-2xl bg-sky-600 border-2 border-white text-white font-game text-sm font-bold">
+                    MENGERTI & TUTUP
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * 1. BANK SOAL EDUKASI PPKN SD KELAS 4 (10 PERTANYAAN BERTAHAP - TP 3.1 s.d. 3.5)
+     * ============================================================================
+     */
+    const QUIZ_BANK = [
+        {
+            level: 1,
+            tp: "TP 3.1 • Kenali Identitas",
+            question: "Siti berasal dari suku Jawa, sedangkan Beni berasal dari suku Batak. Meskipun berbeda suku dan bahasa daerah, sikap mereka sebaiknya...",
+            options: [
+                "Saling menghormati dan berteman dengan rukun",
+                "Hanya mau bermain dengan teman satu suku saja",
+                "Mengejek logat bahasa daerah teman yang berbeda",
+                "Merasa budaya daerah sendiri paling hebat"
+            ],
+            correctIndex: 0,
+            explanation: "Perbedaan suku bangsa dan bahasa daerah adalah kekayaan bangsa Indonesia. Kita harus saling menghormati dan berteman dengan rukun."
+        },
+        {
+            level: 2,
+            tp: "TP 3.2 • Ciri Fisik & Nonfisik",
+            question: "Manakah di bawah ini yang termasuk contoh perbedaan ciri NONFISIK pada teman di kelas?",
+            options: [
+                "Bentuk rambut lurus dan ikal",
+                "Warna kulit sawo matang dan kuning langsat",
+                "Hobi membaca buku dan sifat yang penyabar",
+                "Tinggi badan yang berbeda-beda"
+            ],
+            correctIndex: 2,
+            explanation: "Ciri fisik terlihat dari tubuh (rambut, tinggi badan, warna kulit), sedangkan ciri nonfisik berupa sifat, hobi, bakat, dan kebiasaan."
+        },
+        {
+            level: 3,
+            tp: "TP 3.3 • Kelompokkan Keberagaman",
+            question: "Ayah Edo bekerja sebagai nelayan, sedangkan Ibu Dayu bekerja sebagai guru. Keberagaman jenis pekerjaan tersebut memberikan manfaat berupa...",
+            options: [
+                "Membuat masyarakat saling bersaing tidak sehat",
+                "Saling melengkapi kebutuhan hidup masyarakat sehari-hari",
+                "Menimbulkan perpecahan antarwarga desa",
+                "Membuat pekerjaan menjadi lebih sulit"
+            ],
+            correctIndex: 1,
+            explanation: "Setiap pekerjaan memiliki jasa penting. Nelayan menyediakan ikan bergizi dan guru mendidik anak bangsa sehingga kebutuhan masyarakat saling terpenuhi."
+        },
+        {
+            level: 4,
+            tp: "TP 3.1 • Budaya & Rumah Adat",
+            question: "Rumah Gadang merupakan rumah adat yang berasal dari provinsi Sumatera Barat, sedangkan Rumah Honai berasal dari...",
+            options: [
+                "Bali",
+                "Papua",
+                "Kalimantan Timur",
+                "Sulawesi Selatan"
+            ],
+            correctIndex: 1,
+            explanation: "Rumah Honai adalah rumah adat khas masyarakat Papua yang berbentuk bundar dengan atap jerami untuk menahan udara dingin pegunungan."
+        },
+        {
+            level: 5,
+            tp: "TP 3.2 • Kebiasaan & Makanan Khas",
+            question: "Udin menyukai makanan khas Gudeg dari Yogyakarta, sedangkan Lani menyukai Papeda dari Maluku dan Papua. Perbedaan selera makanan ini menunjukkan keberagaman...",
+            options: [
+                "Ciri fisik tubuh",
+                "Kebiasaan dan budaya kuliner Nusantara",
+                "Jenis pekerjaan orang tua",
+                "Aturan tata tertib sekolah"
+            ],
+            correctIndex: 1,
+            explanation: "Setiap daerah di Indonesia memiliki makanan khas yang lezat dan unik sebagai bagian dari kekayaan budaya kuliner Nusantara."
+        },
+        {
+            level: 6,
+            tp: "TP 3.3 • Keberagaman di Sekolah",
+            question: "Saat jam istirahat di sekolah, teman yang berbeda agama sedang menjalankan ibadah. Sikap yang paling tepat kita lakukan adalah...",
+            options: [
+                "Mengajaknya bercanda dengan suara keras",
+                "Menjaga ketenangan agar ia dapat beribadah dengan khusyuk",
+                "Menertawakan cara ibadahnya",
+                "Melarangnya beribadah di sekolah"
+            ],
+            correctIndex: 1,
+            explanation: "Menghormati teman yang sedang beribadah merupakan wujud toleransi antarumat beragama sesuai sila pertama Pancasila."
+        },
+        {
+            level: 7,
+            tp: "TP 3.4 • Hidup Rukun",
+            question: "Apa manfaat utama yang dirasakan seluruh siswa jika menerapkan sikap hidup rukun di tengah keberagaman sekolah?",
+            options: [
+                "Suasana belajar menjadi nyaman, aman, dan penuh persahabatan",
+                "Sering terjadi pertengkaran saat kerja kelompok",
+                "Tidak ada teman yang mau membantu saat kesusahan",
+                "Kelas menjadi sepi dan membosankan"
+            ],
+            correctIndex: 0,
+            explanation: "Hidup rukun menciptakan suasana damai, mempererat persaudaraan, dan membuat kegiatan belajar di sekolah menjadi nyaman."
+        },
+        {
+            level: 8,
+            tp: "TP 3.1 • Alat Musik Tradisional",
+            question: "Angklung adalah alat musik tradisional dari Jawa Barat yang terbuat dari bambu dan dimainkan secara bersama-sama. Nilai luhur dari permainan angklung adalah...",
+            options: [
+                "Mementingkan diri sendiri",
+                "Kerja sama dan kekompakan dalam perbedaan nada",
+                "Menonjolkan suara paling keras",
+                "Tidak peduli dengan pemain lain"
+            ],
+            correctIndex: 1,
+            explanation: "Setiap angklung hanya memiliki satu nada. Lagu yang indah hanya tercipta jika semua pemain bekerja sama secara kompak."
+        },
+        {
+            level: 9,
+            tp: "TP 3.4 • Kerja Bakti Nusantara",
+            question: "Warga kampung mengadakan kerja bakti membersihkan selokan tanpa membedakan suku, agama, maupun pekerjaan. Kegiatan ini mencerminkan nilai...",
+            options: [
+                "Gotong royong dan persatuan dalam keberagaman",
+                "Sikap acuh tak acuh terhadap lingkungan",
+                "Persaingan antarwarga kampung",
+                "Kemalasan bekerja sama"
+            ],
+            correctIndex: 0,
+            explanation: "Gotong royong adalah budaya luhur bangsa Indonesia yang memperkuat persatuan di tengah berbagai perbedaan warga."
+        },
+        {
+            level: 10,
+            tp: "TP 3.5 • Sikap Bhinneka Tunggal Ika",
+            question: "Semboyan 'Bhinneka Tunggal Ika' yang tertulis pada pita lambang Garuda Pancasila memiliki arti...",
+            options: [
+                "Bersatu kita teguh, bercerai kita runtuh",
+                "Berbeda-beda tetapi tetap satu jua",
+                "Satu nusa, satu bangsa, satu bahasa",
+                "Rajin pangkal pandai, hemat pangkal kaya"
+            ],
+            correctIndex: 1,
+            explanation: "Bhinneka Tunggal Ika berarti 'Berbeda-beda tetapi tetap satu jua', menegaskan bahwa keragaman suku, budaya, dan agama tetap bersatu dalam NKRI."
+        }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. AUDIO ENGINE (WEB AUDIO API - TANPA URL EKSTERNAL + MUSIK LATAR CERIA)
+     * ============================================================================
+     */
+    class SoundFX {
+        constructor() {
+            this.enabled = true;
+            this.ctx = null;
+            this.bgmTimer = null;
+            this.bgmStep = 0;
+        }
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+            this.startBGM();
+        }
+        startBGM() {
+            if (this.bgmTimer || !this.enabled) return;
+            const melody = [
+                523.25, 659.25, 783.99, 1046.50,
+                880.00, 1046.50, 880.00, 783.99,
+                659.25, 783.99, 880.00, 1046.50,
+                1174.66, 1046.50, 783.99, 659.25
+            ];
+            const bassNotes = [261.63, 329.63, 293.66, 392.00];
+            this.bgmTimer = setInterval(() => {
+                if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+                const step = this.bgmStep;
+                const freq = melody[step % melody.length];
+                this.playTone(freq, 'triangle', 0.19, 0.042);
+                if (step % 2 === 1) {
+                    this.playTone(freq * 1.25, 'sine', 0.12, 0.024);
+                }
+                if (step % 4 === 0) {
+                    const bass = bassNotes[Math.floor(step / 4) % bassNotes.length];
+                    this.playTone(bass, 'sine', 0.32, 0.036);
+                }
+                this.bgmStep++;
+            }, 260);
+        }
+        stopBGM() {
+            if (this.bgmTimer) {
+                clearInterval(this.bgmTimer);
+                this.bgmTimer = null;
+            }
+        }
+        playTone(freq, type, duration, vol = 0.22, slideTo = null) {
+            if (!this.enabled) return;
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (!this.ctx) return;
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            if (slideTo) {
+                osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+            }
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        }
+        shoot() {
+            this.playTone(340, 'sine', 0.14, 0.24, 680);
+            this.playTone(520, 'triangle', 0.1, 0.14, 880);
+        }
+        swap() {
+            this.playTone(440, 'sine', 0.08, 0.18, 660);
+            setTimeout(() => this.playTone(660, 'sine', 0.09, 0.18, 520), 65);
+        }
+        bounce() { this.playTone(540, 'triangle', 0.09, 0.18, 390); }
+        pop(combo = 0) {
+            const base = 540 + Math.min(combo * 70, 500);
+            this.playTone(base, 'sine', 0.14, 0.25, base * 1.4);
+            this.playTone(base * 1.5, 'triangle', 0.1, 0.12);
+        }
+        quizOpen() {
+            this.playTone(523.25, 'triangle', 0.16, 0.24);
+            setTimeout(() => this.playTone(659.25, 'triangle', 0.16, 0.24), 100);
+            setTimeout(() => this.playTone(783.99, 'triangle', 0.22, 0.24), 200);
+        }
+        correct() {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                setTimeout(() => this.playTone(f, 'triangle', 0.2, 0.25), i * 85);
+            });
+        }
+        wrong() {
+            this.playTone(260, 'sawtooth', 0.2, 0.18, 190);
+            setTimeout(() => this.playTone(210, 'sawtooth', 0.25, 0.18, 150), 160);
+        }
+        explosion() {
+            this.playTone(150, 'sawtooth', 0.38, 0.3, 42);
+            this.playTone(90, 'square', 0.3, 0.22, 35);
+        }
+        victory() {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+            notes.forEach((f, i) => {
+                setTimeout(() => this.playTone(f, 'triangle', 0.24, 0.26), i * 115);
+            });
+        }
+    }
+    const sfx = new SoundFX();
+
+    /**
+     * ============================================================================
+     * 3. KONFIGURASI WARNA GELEMBUNG & 10 LEVEL BERTAHAP
+     * ============================================================================
+     */
+    const BUBBLE_TYPES = {
+        red:    { main: '#ef4444', light: '#fca5a5', dark: '#991b1b', label: 'Merah' },
+        yellow: { main: '#facc15', light: '#fef08a', dark: '#a16207', label: 'Kuning' },
+        green:  { main: '#22c55e', light: '#86efac', dark: '#166534', label: 'Hijau' },
+        blue:   { main: '#3b82f6', light: '#93c5fd', dark: '#1e40af', label: 'Biru' },
+        quiz:   { main: '#a855f7', light: '#e9d5ff', dark: '#581c87', label: 'Kuis (?)' },
+        stone:  { main: '#64748b', light: '#cbd5e1', dark: '#334155', label: 'Batu' }
+    };
+    const SHOOTABLE_COLORS = ['red', 'yellow', 'green', 'blue'];
+
+    // Konfigurasi 10 Level dengan kesulitan dan pola susunan bertahap + Tujuan Pembelajaran (TP)
+    const LEVELS_CONFIG = [
+        { level: 1,  shots: 34, starThresholds: [500, 900, 1300],   rows: 4, stones: 0, pattern: 'easy',     tp: 'TP 3.1: Kenali identitas diri, keluarga & teman sesuai suku, bahasa, dan agama.' },
+        { level: 2,  shots: 35, starThresholds: [600, 1050, 1500],  rows: 4, stones: 0, pattern: 'pairs',    tp: 'TP 3.2: Bedakan ciri fisik dan nonfisik (sifat, hobi, kebiasaan) di sekitar.' },
+        { level: 3,  shots: 36, starThresholds: [700, 1200, 1700],  rows: 4, stones: 1, pattern: 'vshape',   tp: 'TP 3.3: Kelompokkan keberagaman pekerjaan dan peran di rumah serta sekolah.' },
+        { level: 4,  shots: 37, starThresholds: [800, 1350, 1900],  rows: 4, stones: 1, pattern: 'diamond',  tp: 'TP 3.1: Hargai rumah adat dan keragaman budaya daerah di wilayah NKRI.' },
+        { level: 5,  shots: 38, starThresholds: [900, 1500, 2100],  rows: 5, stones: 1, pattern: 'pillars',  tp: 'TP 3.2: Kenali keberagaman makanan khas dan kebiasaan budaya sekitar.' },
+        { level: 6,  shots: 42, starThresholds: [1000, 1650, 2300], rows: 5, stones: 1, pattern: 'pairs',    tp: 'TP 3.3: Wujudkan sikap saling menghormati perbedaan agama di lingkungan sekolah.' },
+        { level: 7,  shots: 44, starThresholds: [1100, 1800, 2500], rows: 5, stones: 2, pattern: 'vshape',   tp: 'TP 3.4: Pahami manfaat hidup rukun agar belajar nyaman dan penuh persahabatan.' },
+        { level: 8,  shots: 46, starThresholds: [1200, 1950, 2700], rows: 5, stones: 2, pattern: 'pillars',  tp: 'TP 3.1: Hargai alat musik tradisional dan kekompakan budaya Nusantara.' },
+        { level: 9,  shots: 48, starThresholds: [1300, 2100, 2900], rows: 6, stones: 2, pattern: 'diamond',  tp: 'TP 3.4: Terapkan gotong royong dan hidup rukun di tengah perbedaan warga.' },
+        { level: 10, shots: 50, starThresholds: [1450, 2300, 3200], rows: 6, stones: 2, pattern: 'vshape',   tp: 'TP 3.5: Tunjukkan sikap empati dan Bhinneka Tunggal Ika sebagai wujud persatuan.' }
+    ];
+
+    // State Progres Pemain (Tersimpan otomatis di LocalStorage)
+    let playerData = {
+        coins: 150,
+        unlockedLevel: 1,
+        levelStars: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        levelScores: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        powerups: { bomb: 4, lightning: 4, rainbow: 4, rocket: 4 }
+    };
+
+    try {
+        const saved = localStorage.getItem('bhinneka_bubble_save_v3');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && Array.isArray(parsed.levelStars) && parsed.levelStars.length === 10) {
+                playerData = { ...playerData, ...parsed };
+            }
+        }
+    } catch (e) { /* Abaikan jika storage dibatasi */ }
+
+    function saveProgress() {
+        try {
+            localStorage.setItem('bhinneka_bubble_save_v3', JSON.stringify(playerData));
+        } catch (e) {}
+    }
+
+    /**
+     * ============================================================================
+     * 4. STATE PERMAINAN UTAMA & MESIN FISIKA BUBBLE SHOOTER
+     * ============================================================================
+     */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const COLS_EVEN = 9;
+    const COLS_ODD = 8;
+
+    let gameState = {
+        active: false,
+        paused: false,
+        level: 1,
+        score: 0,
+        shotsLeft: 24,
+        grid: [],
+        radius: 20,
+        offsetX: 0,
+        offsetY: 26,
+        aimAngle: -Math.PI / 2,
+        currentBubble: 'red',
+        nextBubble: 'blue',
+        activePowerup: null,
+        projectile: null,
+        fallingBubbles: [],
+        particles: [],
+        floatingTexts: [],
+        quizTriggered: false,
+        quizAnswered: false,
+        swapAnimProgress: 0
+    };
+
+    function resizeCanvas() {
+        const wrapper = document.getElementById('canvas-wrapper');
+        if (!wrapper) return;
+        const rect = wrapper.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+
+        const maxDiameter = (canvas.width - 16) / COLS_EVEN;
+        gameState.radius = Math.floor(maxDiameter / 2);
+        const totalGridWidth = COLS_EVEN * (gameState.radius * 2);
+        gameState.offsetX = (canvas.width - totalGridWidth) / 2 + gameState.radius;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function getColsForRow(row) {
+        return row % 2 === 0 ? COLS_EVEN : COLS_ODD;
+    }
+
+    function getBubbleCoords(row, col) {
+        const r = gameState.radius;
+        const rowHeight = r * Math.sqrt(3);
+        const xOffset = row % 2 === 1 ? r : 0;
+        return {
+            x: gameState.offsetX + col * (r * 2) + xOffset,
+            y: gameState.offsetY + row * rowHeight
+        };
+    }
+
+    function getLauncherPos() {
+        return {
+            x: canvas.width / 2,
+            y: canvas.height - Math.max(44, gameState.radius * 2.1)
+        };
+    }
+
+    // Inisialisasi Susunan Gelembung Berdasarkan Level (1 s.d. 10)
+    function initLevel(levelNum) {
+        sfx.init();
+        const cfg = LEVELS_CONFIG[levelNum - 1];
+        gameState.level = levelNum;
+        gameState.score = 0;
+        // Tambah peluru ekstra banyak agar pemain nyaman menyusun strategi
+        gameState.shotsLeft = cfg.shots + 10;
+        gameState.active = true;
+        gameState.paused = false;
+        gameState.projectile = null;
+        gameState.fallingBubbles = [];
+        gameState.particles = [];
+        gameState.floatingTexts = [];
+        gameState.activePowerup = null;
+        gameState.quizTriggered = false;
+        gameState.quizAnswered = false;
+        gameState.aimAngle = -Math.PI / 2;
+
+        resizeCanvas();
+
+        // Buat grid kosong
+        gameState.grid = Array.from({ length: 12 }, (_, r) =>
+            Array(getColsForRow(r)).fill(null)
+        );
+
+        // Isi pola gelembung berwarna sesuai level
+        for (let r = 0; r < cfg.rows; r++) {
+            const cols = getColsForRow(r);
+            for (let c = 0; c < cols; c++) {
+                let color;
+                if (cfg.pattern === 'easy') {
+                    color = SHOOTABLE_COLORS[Math.floor(c / 3) % SHOOTABLE_COLORS.length];
+                } else if (cfg.pattern === 'pairs') {
+                    color = SHOOTABLE_COLORS[Math.floor(c / 2) % SHOOTABLE_COLORS.length];
+                } else if (cfg.pattern === 'vshape') {
+                    if (r >= 3 && (c === 0 || c === cols - 1)) continue;
+                    color = SHOOTABLE_COLORS[Math.floor(c / 2) % SHOOTABLE_COLORS.length];
+                } else if (cfg.pattern === 'diamond') {
+                    const center = Math.floor(cols / 2);
+                    if (r === cfg.rows - 1 && Math.abs(c - center) > 2) continue;
+                    color = SHOOTABLE_COLORS[(Math.abs(c - center) + Math.floor(r / 2)) % SHOOTABLE_COLORS.length];
+                } else if (cfg.pattern === 'pillars') {
+                    if (c === 2 || c === 5) continue;
+                    color = SHOOTABLE_COLORS[Math.floor(c / 2) % SHOOTABLE_COLORS.length];
+                } else {
+                    color = SHOOTABLE_COLORS[Math.floor(c / 2) % SHOOTABLE_COLORS.length];
+                }
+                gameState.grid[r][c] = { type: color };
+            }
+        }
+
+        // Tempatkan batu penghalang abu-abu secara simetris
+        let stonesPlaced = 0;
+        const stoneRow = Math.min(cfg.rows - 1, 2);
+        const stoneCols = getColsForRow(stoneRow);
+        for (let i = 0; i < cfg.stones && stonesPlaced < cfg.stones; i++) {
+            const targetRow = i < 3 ? stoneRow : Math.min(cfg.rows - 1, 3);
+            const maxC = getColsForRow(targetRow);
+            const colPos = Math.floor(((i % 3) + 1) * (maxC / 4));
+            if (gameState.grid[targetRow][colPos]) {
+                gameState.grid[targetRow][colPos] = { type: 'stone' };
+                stonesPlaced++;
+            }
+        }
+
+        // Tempatkan Gelembung Kuis (?) pada posisi strategis
+        const quizRow = Math.min(cfg.rows - 1, 2);
+        const quizCol = Math.floor(getColsForRow(quizRow) / 2);
+        gameState.grid[quizRow][quizCol] = { type: 'quiz' };
+
+        gameState.currentBubble = pickAvailableColor();
+        gameState.nextBubble = pickAvailableColor();
+        updateGameUI();
+        updatePowerupButtonsUI();
+    }
+
+    function pickAvailableColor() {
+        // Prioritaskan warna gelembung yang berada di bagian bawah (mudah ditembak langsung!)
+        const bottomColors = new Set();
+        const allPresent = new Set();
+
+        for (let r = gameState.grid.length - 1; r >= 0; r--) {
+            for (let c = 0; c < gameState.grid[r].length; c++) {
+                const cell = gameState.grid[r][c];
+                if (cell && SHOOTABLE_COLORS.includes(cell.type)) {
+                    allPresent.add(cell.type);
+                    const neighbors = getNeighbors(r, c);
+                    const isExposed = neighbors.some(n => n.r >= r && !gameState.grid[n.r][n.c]);
+                    if (isExposed && bottomColors.size < 3) {
+                        bottomColors.add(cell.type);
+                    }
+                }
+            }
+        }
+
+        const pool = bottomColors.size > 0
+            ? Array.from(bottomColors)
+            : (allPresent.size > 0 ? Array.from(allPresent) : SHOOTABLE_COLORS);
+
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // Fungsi Menukar Bola Aktif dengan Bola Berikutnya
+    function swapBubbles() {
+        if (!gameState.active || gameState.paused || gameState.projectile) return;
+        if (gameState.activePowerup) {
+            gameState.activePowerup = null;
+            updatePowerupButtonsUI();
+        }
+        const temp = gameState.currentBubble;
+        gameState.currentBubble = gameState.nextBubble;
+        gameState.nextBubble = temp;
+        sfx.swap();
+    }
+
+    function getNeighbors(row, col) {
+        const isOdd = row % 2 === 1;
+        const offsets = isOdd
+            ? [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0], [1, 1]]
+            : [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 0]];
+        const res = [];
+        for (const [dr, dc] of offsets) {
+            const nr = row + dr;
+            const nc = col + dc;
+            if (nr >= 0 && nr < gameState.grid.length && nc >= 0 && nc < getColsForRow(nr)) {
+                res.push({ r: nr, c: nc });
+            }
+        }
+        return res;
+    }
+
+    function spawnParticles(x, y, colorHex, count = 12) {
+        for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+            const speed = 1.8 + Math.random() * 3.8;
+            gameState.particles.push({
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                radius: 3 + Math.random() * 4,
+                color: colorHex,
+                alpha: 1
+            });
+        }
+    }
+
+    function addFloatingText(x, y, text, color = '#ffffff') {
+        gameState.floatingTexts.push({ x, y, text, color, alpha: 1, vy: -1.3 });
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('game-toast');
+        toast.textContent = msg;
+        toast.style.opacity = '1';
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, 1400);
+    }
+
+    function shootBubble() {
+        if (!gameState.active || gameState.paused || gameState.projectile) return;
+        if (gameState.shotsLeft <= 0 && !gameState.activePowerup) return;
+
+        sfx.init();
+        const launcher = getLauncherPos();
+        const speed = 14.5;
+        let projType = gameState.currentBubble;
+
+        if (gameState.activePowerup) {
+            projType = gameState.activePowerup;
+            playerData.powerups[gameState.activePowerup]--;
+            gameState.activePowerup = null;
+            saveProgress();
+            updatePowerupButtonsUI();
+        } else {
+            gameState.shotsLeft--;
+            gameState.currentBubble = gameState.nextBubble;
+            gameState.nextBubble = pickAvailableColor();
+        }
+
+        gameState.projectile = {
+            x: launcher.x,
+            y: launcher.y,
+            vx: Math.cos(gameState.aimAngle) * speed,
+            vy: Math.sin(gameState.aimAngle) * speed,
+            type: projType
+        };
+
+        sfx.shoot();
+        updateGameUI();
+    }
+
+    function snapProjectileToGrid(proj) {
+        let bestCell = null;
+        let minDist = Infinity;
+
+        for (let r = 0; r < gameState.grid.length; r++) {
+            const cols = getColsForRow(r);
+            for (let c = 0; c < cols; c++) {
+                if (!gameState.grid[r][c]) {
+                    const pos = getBubbleCoords(r, c);
+                    const d = Math.hypot(proj.x - pos.x, proj.y - pos.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        bestCell = { r, c };
+                    }
+                }
+            }
+        }
+
+        if (!bestCell) {
+            gameState.projectile = null;
+            checkEndConditions();
+            return;
+        }
+
+        const { r, c } = bestCell;
+        const snapPos = getBubbleCoords(r, c);
+
+        // Penanganan Power-Up Khusus
+        if (proj.type === 'bomb') {
+            sfx.explosion();
+            spawnParticles(snapPos.x, snapPos.y, '#f43f5e', 26);
+            let destroyed = 0;
+            for (let rr = 0; rr < gameState.grid.length; rr++) {
+                for (let cc = 0; cc < getColsForRow(rr); cc++) {
+                    if (gameState.grid[rr][cc]) {
+                        const p = getBubbleCoords(rr, cc);
+                        if (Math.hypot(p.x - snapPos.x, p.y - snapPos.y) <= gameState.radius * 3.2) {
+                            destroyCell(rr, cc);
+                            destroyed++;
+                        }
+                    }
+                }
+            }
+            const pts = destroyed * 60;
+            gameState.score += pts;
+            addFloatingText(snapPos.x, snapPos.y, `BOM! +${pts}`, '#fda4af');
+            dropFloatingClusters();
+            gameState.projectile = null;
+            updateGameUI();
+            checkEndConditions();
+            return;
+        }
+
+        if (proj.type === 'lightning') {
+            sfx.explosion();
+            let destroyed = 0;
+            for (let cc = 0; cc < getColsForRow(r); cc++) {
+                if (gameState.grid[r][cc]) {
+                    destroyCell(r, cc);
+                    destroyed++;
+                }
+            }
+            const pts = destroyed * 65;
+            gameState.score += pts;
+            addFloatingText(snapPos.x, snapPos.y, `PETIR! +${pts}`, '#fde047');
+            dropFloatingClusters();
+            gameState.projectile = null;
+            updateGameUI();
+            checkEndConditions();
+            return;
+        }
+
+        if (proj.type === 'rainbow') {
+            const neighbors = getNeighbors(r, c);
+            const neighborColors = neighbors
+                .map(n => gameState.grid[n.r][n.c]?.type)
+                .filter(t => SHOOTABLE_COLORS.includes(t));
+            const chosenColor = neighborColors[0] || pickAvailableColor();
+            gameState.grid[r][c] = { type: chosenColor };
+            resolveMatches(r, c, chosenColor);
+            gameState.projectile = null;
+            checkEndConditions();
+            return;
+        }
+
+        // Gelembung Biasa
+        gameState.grid[r][c] = { type: proj.type };
+        resolveMatches(r, c, proj.type);
+        gameState.projectile = null;
+        checkEndConditions();
+    }
+
+    function destroyCell(r, c) {
+        const cell = gameState.grid[r][c];
+        if (!cell) return;
+        const pos = getBubbleCoords(r, c);
+        const colHex = BUBBLE_TYPES[cell.type]?.main || '#ffffff';
+        spawnParticles(pos.x, pos.y, colHex, 10);
+
+        if (cell.type === 'quiz' && !gameState.quizTriggered) {
+            gameState.quizTriggered = true;
+            setTimeout(() => openEducationQuiz(), 280);
+        }
+        gameState.grid[r][c] = null;
+    }
+
+    function resolveMatches(startR, startC, matchColor) {
+        const visited = new Set();
+        const cluster = [];
+        const queue = [{ r: startR, c: startC }];
+        visited.add(`${startR},${startC}`);
+
+        while (queue.length > 0) {
+            const curr = queue.shift();
+            cluster.push(curr);
+            for (const n of getNeighbors(curr.r, curr.c)) {
+                const key = `${n.r},${n.c}`;
+                if (!visited.has(key)) {
+                    const cell = gameState.grid[n.r][n.c];
+                    if (cell && cell.type === matchColor) {
+                        visited.add(key);
+                        queue.push(n);
+                    }
+                }
+            }
+        }
+
+        if (cluster.length >= 3) {
+            sfx.pop(cluster.length);
+            const toPop = new Set(cluster.map(item => `${item.r},${item.c}`));
+
+            // Gelembung kuis (?) ikut pecah jika bertetangga dengan kelompok yang cocok
+            for (const item of cluster) {
+                for (const n of getNeighbors(item.r, item.c)) {
+                    const nCell = gameState.grid[n.r][n.c];
+                    if (nCell && nCell.type === 'quiz') {
+                        toPop.add(`${n.r},${n.c}`);
+                    }
+                }
+            }
+
+            let count = 0;
+            toPop.forEach(key => {
+                const [rr, cc] = key.split(',').map(Number);
+                destroyCell(rr, cc);
+                count++;
+            });
+
+            const points = count * 50 + (count > 3 ? (count - 3) * 30 : 0);
+            gameState.score += points;
+            const centerPos = getBubbleCoords(startR, startC);
+            addFloatingText(centerPos.x, centerPos.y, `+${points}`, '#fef08a');
+
+            dropFloatingClusters();
+        } else {
+            // Cek jika tembakan mengenai langsung sebelah gelembung kuis (?)
+            for (const n of getNeighbors(startR, startC)) {
+                const nCell = gameState.grid[n.r][n.c];
+                if (nCell && nCell.type === 'quiz') {
+                    destroyCell(n.r, n.c);
+                    gameState.score += 100;
+                    dropFloatingClusters();
+                    break;
+                }
+            }
+        }
+
+        updateGameUI();
+    }
+
+    function dropFloatingClusters() {
+        const connected = new Set();
+        const queue = [];
+
+        for (let c = 0; c < getColsForRow(0); c++) {
+            if (gameState.grid[0][c]) {
+                connected.add(`0,${c}`);
+                queue.push({ r: 0, c });
+            }
+        }
+
+        while (queue.length > 0) {
+            const curr = queue.shift();
+            for (const n of getNeighbors(curr.r, curr.c)) {
+                const key = `${n.r},${n.c}`;
+                if (!connected.has(key) && gameState.grid[n.r][n.c]) {
+                    connected.add(key);
+                    queue.push(n);
+                }
+            }
+        }
+
+        let droppedCount = 0;
+        for (let r = 0; r < gameState.grid.length; r++) {
+            for (let c = 0; c < getColsForRow(r); c++) {
+                const cell = gameState.grid[r][c];
+                if (cell && !connected.has(`${r},${c}`)) {
+                    const pos = getBubbleCoords(r, c);
+                    if (cell.type === 'quiz' && !gameState.quizTriggered) {
+                        gameState.quizTriggered = true;
+                        setTimeout(() => openEducationQuiz(), 280);
+                    }
+                    gameState.fallingBubbles.push({
+                        x: pos.x,
+                        y: pos.y,
+                        vy: 2 + Math.random() * 2,
+                        vx: (Math.random() - 0.5) * 2,
+                        type: cell.type
+                    });
+                    gameState.grid[r][c] = null;
+                    droppedCount++;
+                }
+            }
+        }
+
+        if (droppedCount > 0) {
+            const bonus = droppedCount * 75;
+            gameState.score += bonus;
+            showToast(`Runtuh ${droppedCount} Gelembung! +${bonus}`);
+            updateGameUI();
+        }
+    }
+
+    function checkEndConditions() {
+        let remainingTargets = 0;
+        let lowestRow = 0;
+
+        for (let r = 0; r < gameState.grid.length; r++) {
+            for (let c = 0; c < getColsForRow(r); c++) {
+                const cell = gameState.grid[r][c];
+                if (cell) {
+                    lowestRow = Math.max(lowestRow, r);
+                    if (cell.type !== 'stone') {
+                        remainingTargets++;
+                    }
+                }
+            }
+        }
+
+        // Semua target hancur -> Menang Level!
+        if (remainingTargets === 0) {
+            if (!gameState.quizTriggered && !gameState.quizAnswered) {
+                gameState.quizTriggered = true;
+                openEducationQuiz(() => triggerLevelVictory());
+                return;
+            }
+            setTimeout(() => triggerLevelVictory(), 450);
+            return;
+        }
+
+        // Peluru habis atau gelembung terlalu rendah -> Game Over
+        if (gameState.shotsLeft <= 0 || lowestRow >= 9) {
+            gameState.active = false;
+            setTimeout(() => {
+                document.getElementById('modal-gameover').classList.remove('hidden');
+            }, 400);
+        }
+    }
+
+    /**
+     * ============================================================================
+     * 5. RENDERING GRAFIK CANVAS 2D (GELEMBUNG GLOSSY, GARIS BIDIK, MERIAM)
+     * ============================================================================
+     */
+    function drawBubble(x, y, r, type) {
+        ctx.save();
+        if (type === 'bomb' || type === 'lightning' || type === 'rainbow' || type === 'rocket') {
+            const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.5, type === 'bomb' ? '#fb7185' : type === 'lightning' ? '#facc15' : type === 'rainbow' ? '#c084fc' : '#38bdf8');
+            grad.addColorStop(1, '#1e3a8a');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, y, r - 1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            ctx.font = `${Math.floor(r * 1.15)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const icon = type === 'bomb' ? '💣' : type === 'lightning' ? '⚡' : type === 'rainbow' ? '🌈' : '🚀';
+            ctx.fillText(icon, x, y + 1);
+            ctx.restore();
+            return;
+        }
+
+        const style = BUBBLE_TYPES[type] || BUBBLE_TYPES.blue;
+        const grad = ctx.createRadialGradient(x - r * 0.32, y - r * 0.32, r * 0.12, x, y, r);
+        grad.addColorStop(0, style.light);
+        grad.addColorStop(0.55, style.main);
+        grad.addColorStop(1, style.dark);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r - 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.stroke();
+
+        // Kilau cahaya gelembung (glossy highlight)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.beginPath();
+        ctx.ellipse(x - r * 0.32, y - r * 0.34, r * 0.28, r * 0.15, -Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ikon khusus untuk batu atau kuis (?)
+        if (type === 'quiz') {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.floor(r * 1.15)}px Fredoka, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', x, y + 1);
+        } else if (type === 'stone') {
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x - r * 0.4, y - r * 0.1);
+            ctx.lineTo(x, y + r * 0.15);
+            ctx.lineTo(x + r * 0.35, y - r * 0.2);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function drawAimTrajectory() {
+        if (gameState.projectile || !gameState.active || gameState.paused) return;
+
+        const launcher = getLauncherPos();
+        let x = launcher.x;
+        let y = launcher.y;
+        let vx = Math.cos(gameState.aimAngle) * 12;
+        let vy = Math.sin(gameState.aimAngle) * 12;
+        const r = gameState.radius;
+
+        // Warna titik bidik menyesuaikan warna bola yang sedang aktif agar sangat jelas!
+        const activeType = gameState.activePowerup ? gameState.activePowerup : gameState.currentBubble;
+        const aimColor = (BUBBLE_TYPES[activeType] && BUBBLE_TYPES[activeType].light) || '#fde047';
+
+        ctx.save();
+        let targetPos = null;
+
+        for (let step = 0; step < 75; step++) {
+            x += vx;
+            y += vy;
+
+            // Pantulan dinding kiri & kanan
+            if (x - r <= 6) {
+                x = 6 + r;
+                vx = -vx;
+            } else if (x + r >= canvas.width - 6) {
+                x = canvas.width - 6 - r;
+                vx = -vx;
+            }
+
+            if (y <= gameState.offsetY) {
+                targetPos = { x, y: gameState.offsetY };
+                break;
+            }
+
+            let hit = false;
+            for (let row = 0; row < gameState.grid.length; row++) {
+                for (let col = 0; col < getColsForRow(row); col++) {
+                    if (gameState.grid[row][col]) {
+                        const pos = getBubbleCoords(row, col);
+                        if (Math.hypot(x - pos.x, y - pos.y) < r * 1.75) {
+                            hit = true;
+                            targetPos = { x, y };
+                            break;
+                        }
+                    }
+                }
+                if (hit) break;
+            }
+
+            if (step % 2 === 0) {
+                ctx.fillStyle = aimColor;
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+                ctx.shadowBlur = 4;
+                ctx.beginPath();
+                ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (hit) break;
+        }
+
+        // Lingkaran penanda tepat di titik sasaran tembakan
+        if (targetPos) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.arc(targetPos.x, targetPos.y, r * 0.85, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        ctx.restore();
+    }
+
+    function drawLauncher() {
+        const launcher = getLauncherPos();
+        const r = gameState.radius;
+
+        // Garis batas bahaya bawah
+        const dangerY = gameState.offsetY + 9 * (r * Math.sqrt(3));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.setLineDash([8, 8]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(12, dangerY);
+        ctx.lineTo(canvas.width - 12, dangerY);
+        ctx.stroke();
+        ctx.restore();
+
+        // Alas meriam melengkung
+        ctx.save();
+        ctx.fillStyle = 'rgba(12, 74, 110, 0.55)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(launcher.x, launcher.y + 8, r * 2.15, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Laras meriam berputar sesuai sudut bidikan
+        ctx.translate(launcher.x, launcher.y);
+        ctx.rotate(gameState.aimAngle + Math.PI / 2);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.65, -r * 1.65, r * 1.3, r * 1.5, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Gelembung Aktif di Tengah Meriam
+        if (!gameState.projectile) {
+            const activeType = gameState.activePowerup ? gameState.activePowerup : gameState.currentBubble;
+            drawBubble(launcher.x, launcher.y, r, activeType);
+        }
+
+        // Gelembung Berikutnya (Next Bubble) di Samping Kiri Bawah (Bisa Diklik untuk Tukar!)
+        const nextX = launcher.x - r * 2.35;
+        const nextY = launcher.y + 10;
+        drawBubble(nextX, nextY, r * 0.74, gameState.nextBubble);
+
+        // Indikator Sisa Tembakan di Dekat Launcher
+        ctx.save();
+        ctx.fillStyle = '#0c4a6e';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(launcher.x + r * 1.55, launcher.y - 6, 44, 28, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = gameState.shotsLeft <= 5 ? '#fda4af' : '#fde047';
+        ctx.font = 'bold 14px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${gameState.shotsLeft}`, launcher.x + r * 1.55 + 22, launcher.y + 8);
+        ctx.restore();
+    }
+
+    function updateAndRenderGame() {
+        if (gameState.active && !gameState.paused) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Gambar seluruh gelembung pada grid
+            for (let r = 0; r < gameState.grid.length; r++) {
+                for (let c = 0; c < getColsForRow(r); c++) {
+                    if (gameState.grid[r][c]) {
+                        const pos = getBubbleCoords(r, c);
+                        drawBubble(pos.x, pos.y, gameState.radius, gameState.grid[r][c].type);
+                    }
+                }
+            }
+
+            // Update & gambar proyektil yang sedang meluncur
+            if (gameState.projectile) {
+                const p = gameState.projectile;
+                const r = gameState.radius;
+                p.x += p.vx;
+                p.y += p.vy;
+
+                if (p.x - r <= 6) {
+                    p.x = 6 + r;
+                    p.vx = -p.vx;
+                    sfx.bounce();
+                } else if (p.x + r >= canvas.width - 6) {
+                    p.x = canvas.width - 6 - r;
+                    p.vx = -p.vx;
+                    sfx.bounce();
+                }
+
+                // Roket menembus jalur ke atas
+                if (p.type === 'rocket') {
+                    spawnParticles(p.x, p.y, '#38bdf8', 3);
+                    for (let row = 0; row < gameState.grid.length; row++) {
+                        for (let col = 0; col < getColsForRow(row); col++) {
+                            if (gameState.grid[row][col]) {
+                                const bPos = getBubbleCoords(row, col);
+                                if (Math.hypot(p.x - bPos.x, p.y - bPos.y) < r * 1.5) {
+                                    destroyCell(row, col);
+                                    gameState.score += 65;
+                                }
+                            }
+                        }
+                    }
+                    if (p.y <= gameState.offsetY) {
+                        sfx.explosion();
+                        dropFloatingClusters();
+                        gameState.projectile = null;
+                        updateGameUI();
+                        checkEndConditions();
+                    } else {
+                        drawBubble(p.x, p.y, r, p.type);
+                    }
+                } else {
+                    let collided = p.y <= gameState.offsetY;
+                    if (!collided) {
+                        for (let row = 0; row < gameState.grid.length; row++) {
+                            for (let col = 0; col < getColsForRow(row); col++) {
+                                if (gameState.grid[row][col]) {
+                                    const bPos = getBubbleCoords(row, col);
+                                    if (Math.hypot(p.x - bPos.x, p.y - bPos.y) < r * 1.75) {
+                                        collided = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (collided) break;
+                        }
+                    }
+
+                    if (collided) {
+                        snapProjectileToGrid(p);
+                    } else {
+                        drawBubble(p.x, p.y, r, p.type);
+                    }
+                }
+            }
+
+            // Animasi gelembung runtuh ke bawah
+            for (let i = gameState.fallingBubbles.length - 1; i >= 0; i--) {
+                const fb = gameState.fallingBubbles[i];
+                fb.x += fb.vx;
+                fb.y += fb.vy;
+                fb.vy += 0.35;
+                drawBubble(fb.x, fb.y, gameState.radius * 0.9, fb.type);
+                if (fb.y > canvas.height + 40) {
+                    gameState.fallingBubbles.splice(i, 1);
+                }
+            }
+
+            // Animasi partikel ledakan
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const pt = gameState.particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.alpha -= 0.035;
+                if (pt.alpha <= 0) {
+                    gameState.particles.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = pt.alpha;
+                    ctx.fillStyle = pt.color;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // Animasi teks skor melayang
+            for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = gameState.floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= 0.02;
+                if (ft.alpha <= 0) {
+                    gameState.floatingTexts.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = ft.alpha;
+                    ctx.font = 'bold 17px Fredoka, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.strokeStyle = '#0c4a6e';
+                    ctx.lineWidth = 3;
+                    ctx.strokeText(ft.text, ft.x, ft.y);
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+            }
+
+            drawAimTrajectory();
+            drawLauncher();
+        }
+        requestAnimationFrame(updateAndRenderGame);
+    }
+
+    /**
+     * ============================================================================
+     * 6. SISTEM KUIS EDUKASI INTERAKTIF (GELEMBUNG TANDA TANYA ?)
+     * ============================================================================
+     */
+    function openEducationQuiz(onAfterClose = null) {
+        gameState.paused = true;
+        sfx.quizOpen();
+
+        const quizObj = QUIZ_BANK[(gameState.level - 1) % QUIZ_BANK.length];
+        document.getElementById('quiz-tp-badge').textContent = quizObj.tp;
+        document.getElementById('quiz-question-text').textContent = quizObj.question;
+
+        const optionsContainer = document.getElementById('quiz-options-container');
+        const feedbackBox = document.getElementById('quiz-feedback-box');
+        optionsContainer.innerHTML = '';
+        feedbackBox.classList.add('hidden');
+
+        const letters = ['A', 'B', 'C', 'D'];
+        quizObj.options.forEach((optText, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-casual w-full text-left p-2.5 rounded-2xl bg-white hover:bg-sky-50 border-2 border-sky-300 text-sky-950 font-bold text-xs sm:text-sm flex items-center gap-2.5';
+            btn.innerHTML = `
+                <span class="w-7 h-7 rounded-full bg-sky-500 text-white font-game flex items-center justify-center shrink-0">${letters[idx]}</span>
+                <span>${optText}</span>
+            `;
+            btn.addEventListener('click', () => handleQuizAnswer(idx, quizObj, optionsContainer, feedbackBox, onAfterClose));
+            optionsContainer.appendChild(btn);
+        });
+
+        document.getElementById('modal-quiz').classList.remove('hidden');
+    }
+
+    function handleQuizAnswer(selectedIndex, quizObj, optionsContainer, feedbackBox, onAfterClose) {
+        const allBtns = optionsContainer.querySelectorAll('button');
+        allBtns.forEach((b, i) => {
+            b.disabled = true;
+            if (i === quizObj.correctIndex) {
+                b.className = 'w-full text-left p-2.5 rounded-2xl bg-emerald-500 border-2 border-white text-white font-bold text-xs sm:text-sm flex items-center gap-2.5 shadow';
+            } else if (i === selectedIndex) {
+                b.className = 'w-full text-left p-2.5 rounded-2xl bg-rose-500 border-2 border-white text-white font-bold text-xs sm:text-sm flex items-center gap-2.5';
+            }
+        });
+
+        const isCorrect = selectedIndex === quizObj.correctIndex;
+        const titleEl = document.getElementById('quiz-feedback-title');
+        const descEl = document.getElementById('quiz-feedback-desc');
+
+        if (isCorrect) {
+            sfx.correct();
+            gameState.score += 300;
+            playerData.coins += 25;
+            saveProgress();
+            updateTopHUD();
+            updateGameUI();
+
+            feedbackBox.className = 'mt-3 rounded-2xl p-3 border-2 bg-emerald-100 border-emerald-400 text-emerald-950';
+            titleEl.textContent = '🎉 BENAR! +300 Skor & +25 Koin!';
+            descEl.textContent = quizObj.explanation;
+        } else {
+            sfx.wrong();
+            feedbackBox.className = 'mt-3 rounded-2xl p-3 border-2 bg-amber-100 border-amber-400 text-amber-950';
+            titleEl.textContent = '💡 Kurang Tepat, Yuk Belajar!';
+            descEl.textContent = quizObj.explanation;
+        }
+
+        gameState.quizAnswered = true;
+        document.getElementById('quiz-pill-text').textContent = 'Kuis Selesai ✓';
+        feedbackBox.classList.remove('hidden');
+
+        document.getElementById('btn-quiz-continue').onclick = () => {
+            document.getElementById('modal-quiz').classList.add('hidden');
+            gameState.paused = false;
+            if (onAfterClose) onAfterClose();
+        };
+    }
+
+    /**
+     * ============================================================================
+     * 7. LAYAR KEMENANGAN (VICTORY), FINAL VICTORY, & PETA 10 LEVEL
+     * ============================================================================
+     */
+    function triggerLevelVictory() {
+        gameState.active = false;
+        sfx.victory();
+
+        const bonusShotsScore = gameState.shotsLeft * 40;
+        const totalLevelScore = gameState.score + bonusShotsScore;
+        const thresholds = LEVELS_CONFIG[gameState.level - 1].starThresholds;
+
+        let starsEarned = 1;
+        if (totalLevelScore >= thresholds[2]) starsEarned = 3;
+        else if (totalLevelScore >= thresholds[1]) starsEarned = 2;
+
+        const coinsReward = 35 + starsEarned * 15;
+        playerData.coins += coinsReward;
+        const idx = gameState.level - 1;
+        playerData.levelStars[idx] = Math.max(playerData.levelStars[idx], starsEarned);
+        playerData.levelScores[idx] = Math.max(playerData.levelScores[idx], totalLevelScore);
+
+        if (gameState.level < 10 && playerData.unlockedLevel <= gameState.level) {
+            playerData.unlockedLevel = gameState.level + 1;
+        }
+        saveProgress();
+        updateTopHUD();
+
+        // Jika menamatkan Level 10 -> Tampilkan Final Victory dengan Kembang Api
+        if (gameState.level === 10) {
+            const sumScore = playerData.levelScores.reduce((a, b) => a + b, 0);
+            const sumStars = playerData.levelStars.reduce((a, b) => a + b, 0);
+            document.getElementById('final-total-score').textContent = sumScore;
+            document.getElementById('final-total-stars').textContent = `${sumStars} / 30 ⭐`;
+            document.getElementById('final-total-coins').textContent = `${playerData.coins} 🪙`;
+            document.getElementById('modal-final-victory').classList.remove('hidden');
+            startFireworksCelebration();
+            return;
+        }
+
+        document.getElementById('victory-title').textContent = `LEVEL ${gameState.level} SELESAI!`;
+        document.getElementById('victory-score').textContent = totalLevelScore;
+        document.getElementById('victory-coins').textContent = `+${coinsReward} 🪙`;
+
+        const starsContainer = document.getElementById('victory-stars-display');
+        starsContainer.innerHTML = [1, 2, 3].map(s => {
+            const active = s <= starsEarned;
+            const size = s === 2 ? 'text-5xl sm:text-6xl -translate-y-2' : 'text-4xl sm:text-5xl';
+            return `<span class="${size} ${active ? 'opacity-100 drop-shadow-md' : 'opacity-30 grayscale'}">⭐</span>`;
+        }).join('');
+
+        document.getElementById('modal-victory').classList.remove('hidden');
+    }
+
+    function startFireworksCelebration() {
+        const fwCanvas = document.getElementById('fireworks-canvas');
+        const fwCtx = fwCanvas.getContext('2d');
+        fwCanvas.width = window.innerWidth;
+        fwCanvas.height = window.innerHeight;
+        const sparks = [];
+
+        const interval = setInterval(() => {
+            if (document.getElementById('modal-final-victory').classList.contains('hidden')) {
+                clearInterval(interval);
+                return;
+            }
+            const cx = Math.random() * fwCanvas.width;
+            const cy = Math.random() * (fwCanvas.height * 0.55);
+            const colors = ['#fde047', '#38bdf8', '#4ade80', '#f472b6', '#ffffff'];
+            const col = colors[Math.floor(Math.random() * colors.length)];
+            for (let i = 0; i < 28; i++) {
+                const a = (Math.PI * 2 * i) / 28;
+                const sp = 2 + Math.random() * 4;
+                sparks.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, alpha: 1, col });
+            }
+        }, 550);
+
+        function animFW() {
+            if (document.getElementById('modal-final-victory').classList.contains('hidden')) return;
+            fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+            for (let i = sparks.length - 1; i >= 0; i--) {
+                const s = sparks[i];
+                s.x += s.vx;
+                s.y += s.vy;
+                s.vy += 0.06;
+                s.alpha -= 0.018;
+                if (s.alpha <= 0) sparks.splice(i, 1);
+                else {
+                    fwCtx.globalAlpha = s.alpha;
+                    fwCtx.fillStyle = s.col;
+                    fwCtx.beginPath();
+                    fwCtx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
+                    fwCtx.fill();
+                }
+            }
+            requestAnimationFrame(animFW);
+        }
+        animFW();
+    }
+
+    function renderLevelMap() {
+        const container = document.getElementById('level-nodes-container');
+        container.innerHTML = '';
+
+        // Koordinat 10 titik node mengikuti jalur berkelok biru muda (dari bawah ke atas)
+        const coords = [
+            { x: '50%', y: '93.4%' }, // Level 1
+            { x: '27%', y: '85.8%' }, // Level 2
+            { x: '50%', y: '78.3%' }, // Level 3
+            { x: '73%', y: '70.8%' }, // Level 4
+            { x: '50%', y: '63.8%' }, // Level 5
+            { x: '27%', y: '56.3%' }, // Level 6
+            { x: '50%', y: '49.3%' }, // Level 7
+            { x: '73%', y: '41.8%' }, // Level 8
+            { x: '50%', y: '34.8%' }, // Level 9
+            { x: '50%', y: '6.0%' }   // Level 10 (Puncak)
+        ];
+
+        coords.forEach((pos, idx) => {
+            const lvl = idx + 1;
+            const isUnlocked = lvl <= playerData.unlockedLevel;
+            const isActive = lvl === playerData.unlockedLevel;
+            const stars = playerData.levelStars[idx];
+
+            const nodeWrap = document.createElement('div');
+            nodeWrap.style.left = pos.x;
+            nodeWrap.style.top = pos.y;
+            nodeWrap.className = 'absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center';
+
+            // Penanda Hijau Khusus bertuliskan LEVEL pada level aktif
+            if (isActive) {
+                const badge = document.createElement('div');
+                badge.className = 'mb-1 px-2.5 py-0.5 rounded-full bg-emerald-500 border-2 border-white text-white font-game text-[11px] font-bold shadow-md';
+                badge.textContent = 'LEVEL';
+                nodeWrap.appendChild(badge);
+            }
+
+            // Tombol Lingkaran Abu-abu/Perak (atau Hijau jika aktif)
+            const btn = document.createElement('button');
+            btn.disabled = !isUnlocked;
+            btn.className = `btn-casual w-14 h-14 sm:w-16 sm:h-16 rounded-full border-4 border-white flex flex-col items-center justify-center shadow-lg ${
+                isActive
+                    ? 'active-level-node bg-gradient-to-b from-emerald-400 to-emerald-600 text-white'
+                    : isUnlocked
+                        ? 'bg-gradient-to-b from-slate-100 via-slate-300 to-slate-400 text-sky-950'
+                        : 'bg-gradient-to-b from-slate-300 to-slate-500 text-slate-700'
+            }`;
+            btn.innerHTML = `
+                <span class="font-game text-xl sm:text-2xl font-bold leading-none">${lvl}</span>
+                ${!isUnlocked ? '<span class="text-[10px]">🔒</span>' : ''}
+            `;
+            btn.addEventListener('click', () => startLevelScreen(lvl));
+            nodeWrap.appendChild(btn);
+
+            // Bintang kecil di bawah node level
+            const starRow = document.createElement('div');
+            starRow.className = 'flex gap-0.5 mt-0.5 bg-sky-950/40 px-1.5 py-0.2 rounded-full';
+            starRow.innerHTML = [1, 2, 3].map(s =>
+                `<span class="text-[10px] ${s <= stars ? 'opacity-100' : 'opacity-30 grayscale'}">⭐</span>`
+            ).join('');
+            nodeWrap.appendChild(starRow);
+
+            // Label Tujuan Pembelajaran (TP) pada setiap level
+            const tpCode = LEVELS_CONFIG[idx].tp.split(':')[0];
+            const tpPill = document.createElement('div');
+            tpPill.title = LEVELS_CONFIG[idx].tp;
+            tpPill.className = `mt-0.5 px-2 py-0.2 rounded-full font-extrabold text-[9px] shadow-sm border ${
+                isUnlocked
+                    ? 'bg-sky-900/80 text-sky-100 border-white/70'
+                    : 'bg-slate-600/70 text-slate-200 border-white/40'
+            }`;
+            tpPill.textContent = tpCode;
+            nodeWrap.appendChild(tpPill);
+
+            container.appendChild(nodeWrap);
+        });
+
+        document.getElementById('btn-play-level-num').textContent = playerData.unlockedLevel;
+
+        // Gulir otomatis peta agar level aktif terlihat jelas
+        const scrollArea = document.getElementById('map-scroll-area');
+        if (scrollArea) {
+            const targetScroll = Math.max(0, 760 - (playerData.unlockedLevel * 68) - 180);
+            scrollArea.scrollTop = targetScroll;
+        }
+    }
+
+    function updateTopHUD() {
+        document.getElementById('hud-coins').textContent = playerData.coins;
+        const totalStars = playerData.levelStars.reduce((a, b) => a + b, 0);
+        document.getElementById('hud-stars').textContent = `${totalStars} / 30`;
+    }
+
+    function updateGameUI() {
+        document.getElementById('hud-score').textContent = gameState.score;
+        document.getElementById('game-level-badge').textContent = `LEVEL ${gameState.level}`;
+        document.getElementById('game-tp-banner').textContent = LEVELS_CONFIG[gameState.level - 1].tp;
+        document.getElementById('quiz-pill-text').textContent = gameState.quizAnswered ? 'Kuis Selesai ✓' : 'Kuis (?) Aktif';
+    }
+
+    function updatePowerupButtonsUI() {
+        ['bomb', 'lightning', 'rainbow', 'rocket'].forEach(type => {
+            const count = playerData.powerups[type];
+            document.getElementById(`count-${type}`).textContent = count;
+            const btn = document.querySelector(`.powerup-btn[data-power="${type}"]`);
+            if (gameState.activePowerup === type) {
+                btn.classList.add('ring-4', 'ring-yellow-300', 'scale-105');
+            } else {
+                btn.classList.remove('ring-4', 'ring-yellow-300', 'scale-105');
+            }
+        });
+    }
+
+    function startLevelScreen(levelNum) {
+        document.getElementById('screen-map').classList.add('hidden');
+        document.getElementById('screen-game').classList.remove('hidden');
+        initLevel(levelNum);
+    }
+
+    function showMapScreen() {
+        gameState.active = false;
+        document.getElementById('screen-home').classList.add('hidden');
+        document.getElementById('screen-game').classList.add('hidden');
+        document.getElementById('screen-map').classList.remove('hidden');
+        document.getElementById('hud-score').textContent = '0';
+        renderLevelMap();
+        updateTopHUD();
+    }
+
+    function showHomeScreen() {
+        gameState.active = false;
+        document.getElementById('screen-map').classList.add('hidden');
+        document.getElementById('screen-game').classList.add('hidden');
+        document.getElementById('screen-home').classList.remove('hidden');
+        document.getElementById('hud-score').textContent = '0';
+        updateTopHUD();
+    }
+
+    /**
+     * ============================================================================
+     * 8. KONTROL INTERAKSI (MOUSE, TOUCHSCREEN, TUKAR BOLA, KEYBOARD, TOMBOL UI)
+     * ============================================================================
+     */
+    function updateAimFromClientXY(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const launcher = getLauncherPos();
+        let angle = Math.atan2(y - launcher.y, x - launcher.x);
+
+        // Batasi sudut bidikan ke arah atas (-162° hingga -18°)
+        const minAngle = -Math.PI + 0.3;
+        const maxAngle = -0.3;
+        if (angle > 0) {
+            angle = x < launcher.x ? minAngle : maxAngle;
+        } else {
+            angle = Math.max(minAngle, Math.min(maxAngle, angle));
+        }
+        gameState.aimAngle = angle;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!gameState.active || gameState.paused) return;
+        updateAimFromClientXY(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('click', (e) => {
+        if (!gameState.active || gameState.paused) return;
+        const rect = canvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+        const launcher = getLauncherPos();
+
+        // Jika pemain mengklik tepat pada bola berikutnya atau meriam di bawah -> tukar bola!
+        if (Math.hypot(clickX - launcher.x, clickY - launcher.y) <= gameState.radius * 2.8 && clickY >= launcher.y - gameState.radius) {
+            swapBubbles();
+            return;
+        }
+
+        updateAimFromClientXY(e.clientX, e.clientY);
+        shootBubble();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        if (!gameState.active || gameState.paused) return;
+        e.preventDefault();
+        const touch = e.touches[0];
+        updateAimFromClientXY(touch.clientX, touch.clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+        if (!gameState.active || gameState.paused) return;
+        e.preventDefault();
+        const touch = e.touches[0];
+        updateAimFromClientXY(touch.clientX, touch.clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+        if (!gameState.active || gameState.paused) return;
+        e.preventDefault();
+        const touch = e.changedTouches[0];
+        if (touch) {
+            const rect = canvas.getBoundingClientRect();
+            const tapX = touch.clientX - rect.left;
+            const tapY = touch.clientY - rect.top;
+            const launcher = getLauncherPos();
+            if (Math.hypot(tapX - launcher.x, tapY - launcher.y) <= gameState.radius * 2.8 && tapY >= launcher.y - gameState.radius) {
+                swapBubbles();
+                return;
+            }
+        }
+        shootBubble();
+    }, { passive: false });
+
+    // Kontrol Keyboard (Panah Kiri/Kanan, Spasi untuk Tembak, S / Panah Bawah untuk Tukar Bola)
+    window.addEventListener('keydown', (e) => {
+        if (!gameState.active || gameState.paused) return;
+        const minAngle = -Math.PI + 0.3;
+        const maxAngle = -0.3;
+        if (e.key === 'ArrowLeft') {
+            gameState.aimAngle = Math.max(minAngle, gameState.aimAngle - 0.08);
+        } else if (e.key === 'ArrowRight') {
+            gameState.aimAngle = Math.min(maxAngle, gameState.aimAngle + 0.08);
+        } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+            e.preventDefault();
+            swapBubbles();
+        } else if (e.key === ' ' || e.code === 'Space') {
+            e.preventDefault();
+            shootBubble();
+        }
+    });
+
+    // Tombol Tukar Bola di Layar
+    document.getElementById('btn-swap-bubble').addEventListener('click', (e) => {
+        e.stopPropagation();
+        swapBubbles();
+    });
+
+    // Tombol Power-Up
+    document.querySelectorAll('.powerup-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (!gameState.active || gameState.paused || gameState.projectile) return;
+            const type = btn.dataset.power;
+            if (playerData.powerups[type] <= 0) return;
+
+            sfx.init();
+            sfx.pop(3);
+            gameState.activePowerup = gameState.activePowerup === type ? null : type;
+            updatePowerupButtonsUI();
+        });
+    });
+
+    // Navigasi & Tombol-tombol UI
+    document.getElementById('btn-start-adventure').addEventListener('click', () => {
+        sfx.init();
+        sfx.pop(2);
+        showMapScreen();
+    });
+    document.getElementById('btn-home-materi').addEventListener('click', () => document.getElementById('modal-materi').classList.remove('hidden'));
+    document.getElementById('btn-map-to-home').addEventListener('click', () => showHomeScreen());
+
+    document.getElementById('btn-play-active').addEventListener('click', () => startLevelScreen(playerData.unlockedLevel));
+    document.getElementById('btn-open-materi').addEventListener('click', () => document.getElementById('modal-materi').classList.remove('hidden'));
+    document.getElementById('btn-close-materi').addEventListener('click', () => document.getElementById('modal-materi').classList.add('hidden'));
+
+    document.getElementById('btn-restart-game').addEventListener('click', () => initLevel(gameState.level));
+    document.getElementById('btn-pause-game').addEventListener('click', () => {
+        gameState.paused = true;
+        document.getElementById('pause-modal-title').textContent = 'PERMAINAN DIJEDA';
+        document.getElementById('modal-pause').classList.remove('hidden');
+    });
+    document.getElementById('btn-settings').addEventListener('click', () => {
+        if (gameState.active) gameState.paused = true;
+        document.getElementById('pause-modal-title').textContent = 'PENGATURAN';
+        document.getElementById('modal-pause').classList.remove('hidden');
+    });
+    document.getElementById('btn-resume-game').addEventListener('click', () => {
+        document.getElementById('modal-pause').classList.add('hidden');
+        if (gameState.active) gameState.paused = false;
+    });
+    document.getElementById('btn-back-to-map').addEventListener('click', () => {
+        document.getElementById('modal-pause').classList.add('hidden');
+        showMapScreen();
+    });
+
+    document.getElementById('toggle-sound-btn').addEventListener('click', (e) => {
+        sfx.enabled = !sfx.enabled;
+        e.target.textContent = sfx.enabled ? 'AKTIF' : 'MATI';
+        e.target.className = `btn-casual px-4 py-1.5 rounded-xl font-game text-xs font-bold text-white ${sfx.enabled ? 'bg-emerald-500' : 'bg-slate-400'}`;
+        if (sfx.enabled) {
+            sfx.init();
+            sfx.pop(1);
+        } else {
+            sfx.stopBGM();
+        }
+    });
+
+    // Tombol Layar Kemenangan & Game Over
+    document.getElementById('btn-victory-retry').addEventListener('click', () => {
+        document.getElementById('modal-victory').classList.add('hidden');
+        initLevel(gameState.level);
+    });
+    document.getElementById('btn-victory-next').addEventListener('click', () => {
+        document.getElementById('modal-victory').classList.add('hidden');
+        if (gameState.level < 10) {
+            startLevelScreen(gameState.level + 1);
+        } else {
+            showMapScreen();
+        }
+    });
+    document.getElementById('btn-final-home').addEventListener('click', () => {
+        document.getElementById('modal-final-victory').classList.add('hidden');
+        showMapScreen();
+    });
+    document.getElementById('btn-gameover-retry').addEventListener('click', () => {
+        document.getElementById('modal-gameover').classList.add('hidden');
+        initLevel(gameState.level);
+    });
+    document.getElementById('btn-gameover-map').addEventListener('click', () => {
+        document.getElementById('modal-gameover').classList.add('hidden');
+        showMapScreen();
+    });
+
+    // Inisialisasi Awal & aktifkan audio saat sentuhan/klik pertama di layar
+    document.addEventListener('pointerdown', () => sfx.init(), { once: true });
+
+    window.onload = () => {
+        updateTopHUD();
+        renderLevelMap();
+        requestAnimationFrame(updateAndRenderGame);
+    };
+    </script>
+</body>
+</html>
